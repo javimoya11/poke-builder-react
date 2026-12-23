@@ -104,6 +104,10 @@ export const POKEMON_FILTER = (name: string): boolean =>
   name.includes('-gmax') ||
   name.includes('-small') ||
   name.includes('-large') ||
+  name.includes('-mode') ||
+  name.includes('-dada') ||
   name.includes('-super') ||
+  name.includes('-original') ||
+  name.includes('-own-tempo') ||
   name.includes('-totem') ||
   name.includes('-meteor');
