@@ -105,4 +105,5 @@ export const POKEMON_FILTER = (name: string): boolean =>
   name.includes('-small') ||
   name.includes('-large') ||
   name.includes('-super') ||
+  name.includes('-totem') ||
   name.includes('-meteor');
