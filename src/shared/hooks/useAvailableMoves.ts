@@ -10,37 +10,48 @@ export interface AvailableMove {
   damageClass: string | null;
 }
 
-export const availableMovesQueryKey = (moveUrls: string[]) =>
-  ['available-moves', { moveUrls }] as const;
+interface MoveRef {
+  name: string;
+  url: string;
+}
+
+export const availableMovesQueryKey = (moveRefs: MoveRef[]) =>
+  ['available-moves', { moveRefs }] as const;
 
 type AvailableMovesQueryKey = ReturnType<typeof availableMovesQueryKey>;
 
 /**
  * Query function that fetches each move's full detail (type, power, damage
- * class) in one batch, keeping the original move order.
+ * class) in one batch, keeping the original move order. Names come from the
+ * Pokémon's own move list, not from the detail: PokeAPI can answer 200 with a
+ * body that isn't a move (seen with `grass-pledge`), and such a move must stay
+ * selectable, just without its type/power/damage class.
  * @param context - React Query context carrying the query key.
  * @returns The list of available moves with their type, power and damage class.
  */
 async function fetchAvailableMoves({
   queryKey
 }: QueryFunctionContext<AvailableMovesQueryKey>): Promise<AvailableMove[]> {
-  const [, { moveUrls }] = queryKey;
-  if (!moveUrls.length) return [];
+  const [, { moveRefs }] = queryKey;
+  if (!moveRefs.length) return [];
 
   const pokedex = getPokedex();
-  const details = await pokedex.resource(moveUrls);
-  const moveList = (Array.isArray(details) ? details : [details]) as {
-    name: string;
-    type: { name: string } | null;
-    power: number | null;
-    damage_class: { name: string } | null;
-  }[];
+  const details = (await pokedex.resource(
+    moveRefs.map(({ url }) => url)
+  )) as (
+    | {
+        type?: { name: string } | null;
+        power?: number | null;
+        damage_class?: { name: string } | null;
+      }
+    | undefined
+  )[];
 
-  return moveList.map((move) => ({
-    name: move.name,
-    type: move.type?.name ?? null,
-    power: move.power ?? null,
-    damageClass: move.damage_class?.name ?? null
+  return moveRefs.map(({ name }, i) => ({
+    name,
+    type: details[i]?.type?.name ?? null,
+    power: details[i]?.power ?? null,
+    damageClass: details[i]?.damage_class?.name ?? null
   }));
 }
 
@@ -68,15 +79,17 @@ export const useAvailableMoves = (
   pokemon?: Pokemon,
   options: AvailableMovesQueryOptions = {}
 ): { moves: AvailableMove[]; isLoading: boolean } => {
-  const moveUrls = pokemon?.moves.map((m) => m.move.url) ?? [];
+  const moveRefs =
+    pokemon?.moves.map(({ move }) => ({ name: move.name, url: move.url })) ??
+    [];
 
   const { data = [], isLoading } = useQuery({
-    queryKey: availableMovesQueryKey(moveUrls),
+    queryKey: availableMovesQueryKey(moveRefs),
     queryFn: fetchAvailableMoves,
-    enabled: moveUrls.length > 0,
+    enabled: moveRefs.length > 0,
     staleTime: Infinity,
     ...options
   });
 
-  return { moves: data, isLoading: moveUrls.length > 0 && isLoading };
+  return { moves: data, isLoading: moveRefs.length > 0 && isLoading };
 };
